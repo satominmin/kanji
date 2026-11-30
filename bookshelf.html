@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本棚</title>
+<style>
+:root{
+  --paper:#f6f8fa; --card:#ffffff; --ink:#1d2b3a; --sub:#5d6b7a;
+  --line:#d5dde5; --accent:#1f6f78; --accent-ink:#ffffff; --shelf:#b99a6b;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --paper:#14191f; --card:#1d242c; --ink:#e8edf2; --sub:#9aa7b4; --line:#33404d; --accent:#4fb3bd; --accent-ink:#0d1519; --shelf:#7d6847; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 16px}
+h2{font-size:1.05rem;margin:28px 0 10px}
+.tools{display:flex;gap:8px}
+input[type=search]{flex:1;min-width:0;padding:12px 14px;font-size:1rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.status{color:var(--sub);font-size:.9rem;min-height:1.4em;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:18px 14px}
+.book{display:flex;flex-direction:column;gap:6px}
+.cover{aspect-ratio:2/3;background:var(--line);border-radius:3px;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .ph{padding:8px;font-size:.8rem;text-align:center;color:var(--sub);word-break:break-all}
+.title{font-size:.82rem;line-height:1.4;font-weight:600;word-break:break-all}
+.author{font-size:.75rem;color:var(--sub)}
+.book button{padding:6px 8px;font-size:.8rem}
+.shelf-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.shelf{border-bottom:6px solid var(--shelf);padding-bottom:10px;margin-bottom:8px}
+.empty{color:var(--sub);padding:24px 0}
+.print-only{display:none}
+
+@page{size:A4;margin:12mm}
+@media print{
+  body{background:#fff;color:#000}
+  .tools,#results-wrap,.status,.book button,.shelf-head button,.screen-only{display:none!important}
+  .print-only{display:block}
+  main{max-width:none;padding:0}
+  .grid{grid-template-columns:repeat(4,1fr);gap:10mm 6mm}
+  .book{break-inside:avoid}
+  .cover{box-shadow:none;border:1px solid #bbb}
+  .shelf{border-bottom-color:#000}
+  .author{color:#444}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1 class="screen-only">本棚</h1>
+  <h1 class="print-only">本棚(<span id="print-count">0</span>冊)</h1>
+
+  <form class="tools" id="search-form" role="search">
+    <input type="search" id="q" placeholder="本のタイトルを入力" aria-label="本のタイトル" autocomplete="off">
+    <button class="primary" type="submit">検索</button>
+  </form>
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <section id="results-wrap" hidden>
+    <h2>検索結果</h2>
+    <div class="grid" id="results"></div>
+  </section>
+
+  <section class="shelf-section">
+    <div class="shelf-head">
+      <h2 class="screen-only">本棚の本(<span id="count">0</span>冊)</h2>
+      <button type="button" id="print">本棚を印刷</button>
+    </div>
+    <div class="shelf"><div class="grid" id="shelf"></div></div>
+    <div class="empty" id="empty">まだ本がありません。タイトルを検索して追加してください。</div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var KEY = 'bookshelf-v1';
+  var shelf = [];
+  try { shelf = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch(e) { shelf = []; }
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(shelf)); } catch(e) {}
+  }
+
+  // 表紙: Google Books → 国立国会図書館(ISBN) → タイトル文字
+  function coverEl(book){
+    var wrap = document.createElement('div');
+    wrap.className = 'cover';
+    var urls = [];
+    if (book.cover) urls.push(book.cover);
+    if (book.isbn) urls.push('https://ndlsearch.ndl.go.jp/thumbnail/' + book.isbn + '.jpg');
+    var i = 0;
+    function placeholder(){
+      wrap.innerHTML = '';
+      var p = document.createElement('div');
+      p.className = 'ph';
+      p.textContent = book.title;
+      wrap.appendChild(p);
+    }
+    function next(){
+      if (i >= urls.length) { placeholder(); return; }
+      var img = new Image();
+      img.alt = book.title;
+      img.onload = function(){ wrap.innerHTML = ''; wrap.appendChild(img); };
+      img.onerror = next;
+      img.src = urls[i++];
+    }
+    next();
+    return wrap;
+  }
+
+  function bookEl(book, btnLabel, onClick){
+    var d = document.createElement('div');
+    d.className = 'book';
+    d.appendChild(coverEl(book));
+    var t = document.createElement('div');
+    t.className = 'title';
+    t.textContent = book.title;
+    d.appendChild(t);
+    if (book.authors) {
+      var a = document.createElement('div');
+      a.className = 'author';
+      a.textContent = book.authors;
+      d.appendChild(a);
+    }
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = btnLabel;
+    b.onclick = function(){ onClick(book, b); };
+    d.appendChild(b);
+    return d;
+  }
+
+  function renderShelf(){
+    var el = $('shelf');
+    el.innerHTML = '';
+    shelf.forEach(function(book){
+      el.appendChild(bookEl(book, '棚から外す', function(bk){
+        shelf = shelf.filter(function(x){ return x.id !== bk.id; });
+        save(); renderShelf();
+      }));
+    });
+    $('count').textContent = shelf.length;
+    $('print-count').textContent = shelf.length;
+    $('empty').style.display = shelf.length ? 'none' : 'block';
+    $('print').disabled = !shelf.length;
+  }
+
+  function onShelf(id){
+    return shelf.some(function(x){ return x.id === id; });
+  }
+
+  function renderResults(items){
+    var el = $('results');
+    el.innerHTML = '';
+    items.forEach(function(book){
+      var label = onShelf(book.id) ? '追加済み' : '棚に追加';
+      var node = bookEl(book, label, function(bk, btn){
+        if (onShelf(bk.id)) return;
+        shelf.push(bk);
+        save(); renderShelf();
+        btn.textContent = '追加済み';
+      });
+      el.appendChild(node);
+    });
+    $('results-wrap').hidden = false;
+  }
+
+  function parse(item){
+    var v = item.volumeInfo || {};
+    var cover = v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail);
+    if (cover) cover = cover.replace(/^http:/, 'https:');
+    var isbn = '';
+    (v.industryIdentifiers || []).forEach(function(x){
+      if (x.type === 'ISBN_13') isbn = x.identifier;
+    });
+    var title = v.title || '';
+    if (v.subtitle) title += ' ' + v.subtitle;
+    return {
+      id: item.id,
+      title: title,
+      authors: (v.authors || []).join(', '),
+      isbn: isbn,
+      cover: cover || ''
+    };
+  }
+
+  $('search-form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var q = $('q').value.trim();
+    if (!q) return;
+    $('status').textContent = '検索中…';
+    var url = 'https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(q) +
+              '&langRestrict=ja&printType=books&maxResults=20';
+    fetch(url)
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(data){
+        var items = (data.items || []).map(parse).filter(function(b){ return b.title; });
+        if (!items.length) {
+          $('status').textContent = '見つかりませんでした。タイトルの一部だけで検索してみてください。';
+          $('results-wrap').hidden = true;
+          return;
+        }
+        $('status').textContent = items.length + '件見つかりました。';
+        renderResults(items);
+      })
+      .catch(function(){
+        $('status').textContent = '検索に失敗しました。通信状況を確認して、もう一度試してください。';
+      });
+  });
+
+  $('print').addEventListener('click', function(){ window.print(); });
+
+  renderShelf();
+})();
+</script>
+</body>
+</html>
