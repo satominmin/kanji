@@ -216,7 +216,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     searchBooks(q, 20)
       .then(function(items){
         if (!items.length) {
-          $('status').textContent = '見つかりませんでした。タイトルの一部だけで検索してみてください。';
+          $('status').textContent = '見つかりませんでした。タイトルの一部だけで検索してみてください。(' + lastDiag + ')';
           $('results-wrap').hidden = true;
           return;
         }
@@ -234,7 +234,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     var url = 'https://www.googleapis.com/books/v1/volumes?q=' + encodeURIComponent(q) +
               '&langRestrict=ja&printType=books&maxResults=' + max;
     return fetch(url)
-      .then(function(r){ if (!r.ok) throw new Error('Google Books ' + r.status); return r.json(); })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function(data){
         return (data.items || []).map(parse).filter(function(b){ return b.title; });
       });
@@ -245,7 +245,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     var url = 'https://ndlsearch.ndl.go.jp/api/opensearch?any=' + encodeURIComponent(q) +
               '&mediatype=1&cnt=' + max;
     return fetch(url)
-      .then(function(r){ if (!r.ok) throw new Error('国会図書館 ' + r.status); return r.text(); })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function(text){
         var doc = new DOMParser().parseFromString(text, 'application/xml');
         var nodes = doc.getElementsByTagName('item');
@@ -279,21 +279,34 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       });
   }
 
+  var lastDiag = '';
+
   function searchBooks(q, max){
-    var gerr = null;
+    var gerr = null, parts = [];
     return searchGoogle(q, max)
-      .catch(function(e){ gerr = e; return []; })
+      .then(function(items){ parts.push('Google ' + items.length + '件'); return items; },
+            function(e){ gerr = e; parts.push('Google ' + (e.message || '通信エラー')); return []; })
       .then(function(items){
-        if (items.length) return items;
-        return searchNdl(q, max).catch(function(e){
-          if (gerr) throw new Error(gerr.message + ' / ' + e.message);
-          return [];
-        });
+        if (items.length) { lastDiag = parts.join(' / '); return items; }
+        return searchNdl(q, max).then(
+          function(n){ parts.push('国会図書館 ' + n.length + '件'); lastDiag = parts.join(' / '); return n; },
+          function(e){
+            parts.push('国会図書館 ' + (e.message || '通信エラー'));
+            lastDiag = parts.join(' / ');
+            if (gerr) throw new Error(lastDiag);
+            return [];
+          });
       });
   }
 
+  // 見つからないときは、最後の語(作者名)を外してもう一度探す
   function searchFirst(q){
-    return searchBooks(q, 5).then(function(items){ return items[0] || null; });
+    return searchBooks(q, 5).then(function(items){
+      if (items.length) return items[0];
+      var t = q.split(/\s+/);
+      if (t.length < 2) return null;
+      return searchBooks(t.slice(0, -1).join(' '), 5).then(function(items2){ return items2[0] || null; });
+    });
   }
 
   function reportList(parent, heading, rows, cls){
@@ -332,7 +345,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       try {
         var book = await searchFirst(lines[i]);
         if (!book) {
-          miss.push(lines[i]);
+          miss.push(lines[i] + '(' + lastDiag + ')');
         } else if (onShelf(book.id)) {
           dup.push(lines[i] + ' → ' + book.title);
         } else {
