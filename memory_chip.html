@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f1e8">
+<title>メモリーチップ｜試作品</title>
+<style>
+:root{--ink:#263238;--muted:#667477;--paper:#fbfaf6;--mint:#dceee7;--blue:#e4eef7;--coral:#f7e2d9;--line:#e5e1d8;--accent:#387b69}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+button,select,input{font:inherit}button{border:0;border-radius:14px;padding:13px 18px;background:var(--accent);color:white;font-weight:700;cursor:pointer}button.secondary{background:#e9eeeb;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+header{padding:16px max(18px,calc((100% - 960px)/2));display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);background:#fffdf9;position:sticky;top:0;z-index:3}
+.brand{font-size:19px;font-weight:800;letter-spacing:.04em}.brand small{display:block;font-size:10px;color:var(--muted);font-weight:500;letter-spacing:.12em}
+main{max-width:960px;margin:auto;padding:22px 16px 50px}.screen{display:none}.screen.active{display:block}
+h1{font-size:clamp(24px,4vw,34px);margin:8px 0}h2{font-size:22px;margin:8px 0 18px}p{color:var(--muted);line-height:1.7}
+.panel{background:white;border:1px solid var(--line);border-radius:22px;padding:20px;margin:16px 0;box-shadow:0 5px 20px #26323808}
+.hero{background:linear-gradient(135deg,#e6f1eb,#f5eee2);padding:26px;border-radius:24px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.tile{padding:20px;border:1px solid var(--line);border-radius:18px;background:white;text-align:left;color:var(--ink);min-height:125px}
+.tile .emoji{font-size:32px;display:block;margin-bottom:8px}.tile b{font-size:17px}.tile small{display:block;color:var(--muted);margin-top:5px;font-weight:400}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}select,input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}textarea{resize:vertical}
+.cardgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.memory-card{aspect-ratio:1/1.08;border-radius:18px;background:#fff;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px #2632380a}
+.memory-card .art{font-size:clamp(42px,8vw,74px);line-height:1.1}.memory-card .name{font-weight:700;font-size:15px}
+.memory-card.hidden{background:linear-gradient(145deg,#dcebe4,#c9ddd4);border:2px solid white;color:transparent}
+.memory-card.hidden .art{font-size:42px;color:#477c6c}.memory-card.hidden .name{display:none}
+.memory-card.pick{cursor:pointer}.memory-card.selected{outline:4px solid #e7b36f}
+.step{font-size:14px;color:var(--muted);font-weight:700}.big{font-size:clamp(26px,5vw,42px);font-weight:800;margin:12px 0}
+.progress{height:8px;background:#edf0ed;border-radius:99px;overflow:hidden}.progress span{display:block;height:100%;background:var(--accent);width:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#f7f7f2;padding:15px;border-radius:16px}.stat strong{display:block;font-size:25px}.stat span{font-size:12px;color:var(--muted)}
+.history{width:100%;border-collapse:collapse;font-size:14px}.history th,.history td{text-align:left;padding:11px 7px;border-bottom:1px solid var(--line)}
+.note{font-size:12px;color:var(--muted)}.center{text-align:center}.hidden-el{display:none!important}
+@media(max-width:600px){main{padding:16px 12px 40px}.tiles{grid-template-columns:1fr 1fr}.tile{padding:15px;min-height:115px}.cardgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.panel{padding:16px}.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:11px 8px}.stat strong{font-size:21px}header{padding:13px 15px}}
+</style>
+</head>
+<body>
+<header><div class="brand">メモリーチップ<small>おぼえる・つなげる・たのしむ</small></div><button class="secondary" onclick="show('home')">ホーム</button></header>
+<main>
+<section id="home" class="screen active">
+ <div class="hero"><div class="step">おうちでできる記憶あそび</div><h1>カードをつないで、<br>お話を作ろう。</h1><p>絵を見て、自由にお話を考えてみよう。お話を思い出しながら、カードの順番も覚えていくよ。</p><div class="row"><button onclick="show('settings')">あそびをはじめる</button><button class="secondary" onclick="show('records')">学習記録を見る</button></div></div>
+ <div class="tiles">
+  <button class="tile" onclick="show('settings')"><span class="emoji">📖</span><b>お話づくり</b><small>カードをお話でつなげよう</small></button>
+  <button class="tile" onclick="show('records')"><span class="emoji">📈</span><b>きろく</b><small>できたことをふりかえる</small></button>
+ </div>
+ <p class="note">試作品 v0.1 ／ 記録はこの端末のブラウザ内に保存されます。</p>
+</section>
+
+<section id="settings" class="screen">
+ <div class="step">GAME SETUP</div><h1>お話づくりのじゅんび</h1><p>まずは3枚から。慣れてきたら少しずつ増やそう。</p>
+ <div class="panel">
+  <div class="row"><div><label>カードの枚数</label><select id="count"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
+  <div><label>見る時間（1枚あたり）</label><select id="duration"><option value="0">自分のペース</option><option value="2">2秒</option><option value="3" selected>3秒</option><option value="5">5秒</option></select></div></div>
+  <label>カードのジャンル</label><select id="category"><option value="all">ぜんぶ</option><option value="どうぶつ">どうぶつ</option><option value="たべもの">たべもの</option><option value="のりもの">のりもの</option><option value="しぜん">しぜん</option><option value="みのまわり">みのまわり</option></select>
+  <label>お名前（記録用）</label><input id="child" value="こども" maxlength="20">
+  <div style="margin-top:18px"><button onclick="startGame()">この設定ではじめる</button></div>
+ </div>
+ <button class="secondary" onclick="show('home')">もどる</button>
+</section>
+
+<section id="game" class="screen">
+ <div class="step" id="phase">STEP 1 / 3</div><h1 id="gameTitle">カードを見て、お話を作ろう</h1>
+ <p id="instruction">カードを見て、どんなことが起きるか考えてみよう。</p>
+ <div class="progress"><span id="bar"></span></div>
+ <div class="big center" id="counter"></div>
+ <div id="cards" class="cardgrid"></div>
+ <div id="storyArea" class="panel hidden-el"><h2>どんなお話にする？</h2><p>正解はないよ。絵と絵をつなげて、自由に考えてみよう。</p><div id="storyPrompts"></div><label>できたお話（親が入力してもOK）</label><textarea id="storyText" rows="3" placeholder="例：カエルが砂場で遊んでいたら、大きなトマトが空から落ちてきた！"></textarea><label>お話の音声メモ（任意）</label><div class="row"><button class="secondary" id="recordBtn" type="button" onclick="toggleRecording()">🎙 お話を録音</button><span id="recordStatus" class="note">録音は必要なときだけ使ってね</span></div></div><div class="center"><button id="gameAction" onclick="nextStep()">お話ができたよ！</button> <button class="secondary" onclick="show('home')">やめる</button></div>
+</section>
+
+<section id="result" class="screen">
+ <div class="step">RESULT</div><h1>よくがんばったね！</h1>
+ <div class="panel center"><div class="big" id="score">3 / 4</div><p id="resultText">順番を思い出せたね。</p><div class="stats"><div class="stat"><strong id="accuracy">75%</strong><span>せいかい</span></div><div class="stat"><strong id="elapsed">—</strong><span>時間</span></div><div class="stat"><strong id="best">—</strong><span>今回の枚数</span></div></div></div>
+ <div class="panel"><h2>こたえ合わせ</h2><div id="review" class="cardgrid"></div></div>
+ <div class="row"><button onclick="show('settings')">もう一度あそぶ</button><button class="secondary" onclick="show('records')">きろくを見る</button></div>
+</section>
+
+<section id="records" class="screen">
+ <div class="step">MY RECORDS</div><h1>学習記録</h1><div class="stats">
+  <div class="stat"><strong id="sessions">0</strong><span>あそんだ回数</span></div><div class="stat"><strong id="totalCards">0</strong><span>チャレンジ枚数</span></div><div class="stat"><strong id="maxCards">0</strong><span>最高枚数</span></div>
+ </div>
+ <div class="panel"><h2>これまでの記録</h2><div id="historyWrap"><p>まだ記録がありません。まずは1回あそんでみよう！</p></div></div>
+ <button class="secondary" onclick="show('home')">ホームにもどる</button>
+ <p class="note">記録はこのブラウザ内に保存されます。ブラウザのデータを消すと記録も消えます。</p>
+</section>
+</main>
+<script>
+const deck=[
+['いぬ','🐕','どうぶつ'],['ねこ','🐈','どうぶつ'],['ぞう','🐘','どうぶつ'],['きりん','🦒','どうぶつ'],['うさぎ','🐇','どうぶつ'],['くま','🐻','どうぶつ'],['さる','🐒','どうぶつ'],['らいおん','🦁','どうぶつ'],['りんご','🍎','たべもの'],['ばなな','🍌','たべもの'],['いちご','🍓','たべもの'],['にんじん','🥕','たべもの'],['パン','🍞','たべもの'],['たまご','🥚','たべもの'],['くるま','🚗','のりもの'],['でんしゃ','🚃','のりもの'],['ひこうき','✈️','のりもの'],['ふね','🚢','のりもの'],['じてんしゃ','🚲','のりもの'],['バス','🚌','のりもの'],['たいよう','☀️','しぜん'],['つき','🌙','しぜん'],['はな','🌷','しぜん'],['き','🌳','しぜん'],['くも','☁️','しぜん'],['ゆき','❄️','しぜん'],['とけい','⏰','みのまわり'],['かさ','☂️','みのまわり'],['ぼうし','🧢','みのまわり'],['くつ','👟','みのまわり'],['はさみ','✂️','みのまわり'],['ほん','📕','みのまわり']];
+let chosen=[],phase=0,answer=[],startAt=0,settings={};
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');if(id==='records')renderRecords();window.scrollTo(0,0)}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function startGame(){
+ const count=+document.getElementById('count').value,cat=document.getElementById('category').value;
+ let pool=deck.filter(x=>cat==='all'||x[2]===cat);if(pool.length<count){alert('このジャンルのカードが足りません。枚数を少なくするか「ぜんぶ」を選んでね。');return}
+ chosen=shuffle(pool).slice(0,count);answer=[];phase=0;settings={count,duration:+document.getElementById('duration').value,child:document.getElementById('child').value||'こども'};startAt=Date.now();show('game');renderShow();
+}
+function cardHTML(c,hidden=false,i=0){return `<div class="memory-card ${hidden?'hidden':''}"><div class="art">${hidden?'?':c[1]}</div><div class="name">${hidden?'':c[0]}</div></div>`}
+let mediaRecorder=null,recordedChunks=[],recordedUrl=null;
+function renderShow(){
+ document.getElementById('phase').textContent='STEP 1 / 3 ・ お話を作る';
+ document.getElementById('gameTitle').textContent='カードを見て、お話を作ろう';
+ document.getElementById('instruction').textContent='絵をよく見て、カードをつなぐお話を考えてみよう。';
+ document.getElementById('counter').textContent=chosen.length+'まい';
+ document.getElementById('bar').style.width='33%';
+ document.getElementById('cards').innerHTML=chosen.map(c=>cardHTML(c)).join('');
+ document.getElementById('storyArea').classList.remove('hidden-el');
+ document.getElementById('storyPrompts').innerHTML=chosen.slice(0,-1).map((c,i)=>`<p><b>${c[0]}から${chosen[i+1][0]}へ</b><br><span class="note">この2つは、どんなふうにつながるかな？</span></p>`).join('');
+ document.getElementById('storyText').value='';
+ document.getElementById('gameAction').textContent='お話ができたよ！';document.getElementById('gameAction').disabled=false;
+}
+function nextStep(){
+ if(phase===0){phase=1;document.getElementById('phase').textContent='STEP 2 / 3 ・ おぼえる';document.getElementById('gameTitle').textContent='お話とカードを覚えよう';document.getElementById('instruction').textContent='作ったお話を思い浮かべながら、カードの順番をもう一度見よう。';document.getElementById('storyArea').classList.add('hidden-el');document.getElementById('counter').textContent='じっくり見てね';document.getElementById('cards').innerHTML=chosen.map(c=>cardHTML(c)).join('');document.getElementById('bar').style.width='66%';document.getElementById('gameAction').textContent='覚えたよ！';
+  if(settings.duration>0){let btn=document.getElementById('gameAction');btn.disabled=true;let end=Date.now()+settings.duration*chosen.length*1000;let tick=()=>{let r=Math.ceil((end-Date.now())/1000);if(r<=0){btn.disabled=false;document.getElementById('counter').textContent='思い出せるかな？';}else{document.getElementById('counter').textContent='あと '+r+' 秒';setTimeout(tick,250)}};tick();}
+ }else if(phase===1){phase=2;document.getElementById('phase').textContent='STEP 3 / 3 ・ おもいだす';document.getElementById('gameTitle').textContent='お話を思い出して、カードを選ぼう';document.getElementById('instruction').textContent='作ったお話を思い出しながら、最初から順番にカードをタップしよう。';document.getElementById('counter').textContent='1まい目から選んでね';document.getElementById('bar').style.width='66%';document.getElementById('cards').innerHTML=shuffle(chosen).map(c=>`<div class="memory-card pick" data-name="${c[0]}" onclick="pickCard(this)"><div class="art">${c[1]}</div><div class="name">${c[0]}</div></div>`).join('');document.getElementById('gameAction').textContent='こたえ合わせ';document.getElementById('gameAction').disabled=true;
+ }else finish();
+}
+function pickCard(el){if(el.classList.contains('selected'))return;let name=el.dataset.name;answer.push(name);el.classList.add('selected');el.style.opacity='.35';document.getElementById('counter').textContent=answer.length+' / '+chosen.length+' まい選んだよ';document.getElementById('bar').style.width=(66+34*answer.length/chosen.length)+'%';if(answer.length===chosen.length)document.getElementById('gameAction').disabled=false;}
+function toggleRecording(){const btn=document.getElementById('recordBtn'),status=document.getElementById('recordStatus');if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){status.textContent='このブラウザでは録音に対応していません';return;}if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();btn.textContent='🎙 もう一度録音';status.textContent='録音を終了しました';return;}navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{recordedChunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data)};mediaRecorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(recordedUrl)URL.revokeObjectURL(recordedUrl);recordedUrl=URL.createObjectURL(new Blob(recordedChunks,{type:'audio/webm'}));status.innerHTML='録音できたよ。 <a href="'+recordedUrl+'" download="story-memo.webm">音声を保存</a>';};mediaRecorder.start();btn.textContent='■ 録音を止める';status.textContent='お話を話してね…';}).catch(()=>status.textContent='マイクの使用が許可されませんでした');}
+function finish(){let correct=answer.filter((x,i)=>x===chosen[i][0]).length,acc=Math.round(correct/chosen.length*100),secs=Math.round((Date.now()-startAt)/1000);let records=JSON.parse(localStorage.getItem('memoryChipRecords')||'[]');records.unshift({date:new Date().toLocaleString('ja-JP'),child:settings.child,count:chosen.length,correct,acc,secs,story:document.getElementById('storyText').value||''});localStorage.setItem('memoryChipRecords',JSON.stringify(records.slice(0,100)));document.getElementById('score').textContent=correct+' / '+chosen.length;document.getElementById('accuracy').textContent=acc+'%';document.getElementById('elapsed').textContent=secs+'秒';document.getElementById('best').textContent=chosen.length+'枚';document.getElementById('resultText').textContent=acc===100?'作ったお話を使って、ぜんぶ思い出せたね！':'自分でお話を作って、順番を思い出せたね。';document.getElementById('review').innerHTML=chosen.map((c,i)=>`<div class="memory-card"><div class="art">${c[1]}</div><div class="name">${i+1}. ${c[0]}</div><div class="note">${answer[i]===c[0]?'○ 正解':'× '+(answer[i]||'未選択')}</div></div>`).join('');show('result');}
+function renderRecords(){let r=JSON.parse(localStorage.getItem('memoryChipRecords')||'[]');document.getElementById('sessions').textContent=r.length;document.getElementById('totalCards').textContent=r.reduce((s,x)=>s+x.count,0);document.getElementById('maxCards').textContent=r.reduce((m,x)=>Math.max(m,x.count),0);document.getElementById('historyWrap').innerHTML=r.length?`<table class="history"><thead><tr><th>日時</th><th>名前</th><th>枚数</th><th>正解率</th><th>お話</th></tr></thead><tbody>${r.map(x=>`<tr><td>${x.date}</td><td>${escapeHTML(x.child)}</td><td>${x.count}枚</td><td>${x.acc}%</td><td>${x.story?'あり':'—'}</td></tr>`).join('')}</tbody></table>`:'<p>まだ記録がありません。まずは1回あそんでみよう！</p>'}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>
+</body></html>
